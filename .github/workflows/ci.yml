@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [18, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --check claude-accounts.mjs
+      - run: node --test test/cli.test.mjs
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install.sh
+        run: |
+          bash -n install.sh
+          shellcheck install.sh
+      - name: install.ps1
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | Format-List; exit 1 }
+      - name: SKILL.md frontmatter
+        run: |
+          head -1 skill/SKILL.md | grep -qx -- '---'
+          grep -q '^name: claude-accounts$' skill/SKILL.md
+          grep -q '^description: ' skill/SKILL.md
+
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site
+        run: |
+          mkdir -p _site/skill
+          cp index.html install.sh install.ps1 claude-accounts.mjs .nojekyll _site/
+          cp skill/SKILL.md _site/skill/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: _site
+          include-hidden-files: true
+
+  install-smoke:
+    name: install smoke (${{ matrix.os }})
+    needs: site
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: _site
+      - name: Serve site (unix)
+        if: runner.os != 'Windows'
+        run: |
+          (cd _site && python3 -m http.server 8000 >/dev/null 2>&1 &)
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8000/install.sh >/dev/null && break; sleep 0.5; done
+      - name: Install (unix)
+        if: runner.os != 'Windows'
+        env:
+          CLAUDE_ACCOUNTS_BASE: http://127.0.0.1:8000
+          SHELL: /bin/bash
+        run: |
+          curl -fsSL "$CLAUDE_ACCOUNTS_BASE/install.sh" | bash
+          rc="$HOME/.bashrc"; [ "$(uname)" = Darwin ] && rc="$HOME/.bash_profile"
+          grep -q 'claude-accounts >>>' "$rc"
+          test -f "$HOME/.claude/skills/claude-accounts/SKILL.md"
+          grep -q 'claude-accounts.mjs" hook stop-failure' "$HOME/.claude/settings.json"
+          node "$HOME/.claude-accounts/claude-accounts.mjs" list
+          node "$HOME/.claude-accounts/claude-accounts.mjs" uninstall bash
+          ! grep -q 'claude-accounts' "$rc"
+      - name: Serve site (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList '-m','http.server','8000' -WorkingDirectory _site -WindowStyle Hidden
+          for ($i = 0; $i -lt 20; $i++) { try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000/install.ps1 | Out-Null; break } catch { Start-Sleep -Milliseconds 500 } }
+      - name: Install (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          CLAUDE_ACCOUNTS_BASE: http://127.0.0.1:8000
+        run: |
+          irm "$env:CLAUDE_ACCOUNTS_BASE/install.ps1" | iex
+          $profilePath = Join-Path $HOME 'Documents\PowerShell\Microsoft.PowerShell_profile.ps1'
+          if (-not (Select-String -Path $profilePath -Pattern 'claude-accounts >>>' -Quiet)) { throw 'profile hook missing' }
+          if (-not (Test-Path (Join-Path $HOME '.claude\skills\claude-accounts\SKILL.md'))) { throw 'skill missing' }
+          . $profilePath
+          claude-accounts list
+          if ($LASTEXITCODE -ne 0) { throw 'list failed' }
+          node (Join-Path $HOME '.claude-accounts\claude-accounts.mjs') uninstall powershell
+          if (Select-String -Path $profilePath -Pattern 'claude-accounts' -Quiet) { throw 'hook not removed' }
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, lint, install-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

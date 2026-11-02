@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>claude-accounts</title>
+<meta name="description" content="Run Claude Code with a different subscription account per folder. Share MCP servers, and switch accounts when one hits its limit.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23d97757'/><text x='16' y='22' font-family='monospace' font-size='16' font-weight='700' text-anchor='middle' fill='white'>c+</text></svg>">
+<style>
+:root{
+  --bg:#faf9f6;--surface:#ffffff;--surface-2:#f2f0ea;--text:#1f1e1b;--muted:#6b6862;--border:#e4e1d9;
+  --accent:#c4623f;--accent-soft:#f6e3da;--code-bg:#1f1e1b;--code-text:#f4f1ea;--code-muted:#9c978c;--ok:#2f7d4f;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#151412;--surface:#1d1c19;--surface-2:#252420;--text:#ece9e2;--muted:#9c978c;--border:#34322d;
+  --accent:#e0805c;--accent-soft:#3a2820;--code-bg:#0e0d0c;--code-text:#ece9e2;--code-muted:#7d786e;--ok:#5fbf86;
+}}
+:root[data-theme="dark"]{
+  --bg:#151412;--surface:#1d1c19;--surface-2:#252420;--text:#ece9e2;--muted:#9c978c;--border:#34322d;
+  --accent:#e0805c;--accent-soft:#3a2820;--code-bg:#0e0d0c;--code-text:#ece9e2;--code-muted:#7d786e;--ok:#5fbf86;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans)}
+a{color:var(--accent)}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+.logo{display:flex;align-items:center;gap:10px;font:700 17px var(--mono);color:var(--text);text-decoration:none}
+.logo i{width:28px;height:28px;border-radius:7px;background:var(--accent);display:grid;place-items:center;color:#fff;font:700 13px var(--mono);font-style:normal}
+nav{display:flex;gap:18px;font-size:14px}
+nav a{color:var(--muted);text-decoration:none}
+nav a:hover{color:var(--text)}
+.hero{padding:56px 0 24px;text-align:center}
+.hero h1{font-size:clamp(32px,6vw,52px);line-height:1.1;letter-spacing:-.02em;margin:0 0 16px}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{color:var(--muted);font-size:18px;max-width:620px;margin:0 auto 36px}
+.tabs{display:inline-flex;gap:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:14px}
+.tabs button{border:0;background:transparent;color:var(--muted);font:500 14px var(--sans);padding:7px 16px;border-radius:7px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.cmd{display:flex;align-items:center;gap:10px;background:var(--code-bg);color:var(--code-text);border-radius:12px;padding:16px 16px 16px 20px;font:15px/1.5 var(--mono);text-align:left;max-width:760px;margin:0 auto}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+.cmd code .p{color:var(--code-muted);user-select:none}
+.copy{flex:none;border:1px solid #3d3b36;background:transparent;color:var(--code-text);border-radius:8px;padding:6px 12px;font:500 13px var(--sans);cursor:pointer}
+.copy:hover{border-color:var(--code-muted)}
+.copy.done{color:var(--ok);border-color:var(--ok)}
+.note{color:var(--muted);font-size:14px;margin-top:12px}
+section{padding:40px 0;border-top:1px solid var(--border)}
+section:first-of-type{border-top:0}
+h2{font-size:24px;letter-spacing:-.01em;margin:0 0 8px}
+h2+p.lead{color:var(--muted);margin:0 0 24px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px}
+.card b{display:block;margin-bottom:6px}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.card code,.inline{font:13px var(--mono);background:var(--surface-2);border:1px solid var(--border);border-radius:5px;padding:1px 5px}
+pre{background:var(--code-bg);color:var(--code-text);border-radius:10px;padding:16px 18px;overflow-x:auto;font:14px/1.6 var(--mono);margin:0}
+pre .c{color:var(--code-muted)}
+.builder{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media (max-width:720px){.builder{grid-template-columns:1fr}nav{display:none}}
+label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
+label span{font-weight:400;color:var(--muted)}
+input,select{width:100%;font:14px var(--mono);color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin-bottom:14px}
+input:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.out{position:relative}
+.out .copy{position:absolute;top:10px;right:10px}
+.out h4{margin:16px 0 8px;font-size:13px;color:var(--muted);font-weight:600}
+.out h4:first-child{margin-top:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+td:first-child{font:13px var(--mono);white-space:nowrap}
+.tablewrap{overflow-x:auto}
+details{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600}
+details p{color:var(--muted);margin:10px 0 0;font-size:15px}
+footer{padding:32px 0 48px;color:var(--muted);font-size:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:13px var(--mono);margin-top:18px}
+.flow span{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:5px 12px}
+.flow .arrow{border:0;background:none;padding:0;color:var(--muted)}
+.flow .hot{border-color:var(--accent);color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="logo" href="./"><i>c+</i>claude-accounts</a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#claudes">.claudes</a>
+      <a href="#commands">Commands</a>
+      <a href="https://github.com/laratusk/claude-accounts">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <h1>One Claude subscription<br><em>per folder.</em></h1>
+    <p>Run Claude Code with your work, personal or client account depending on where you are. MCP servers are shared between accounts, and when one account runs out you can continue the same conversation on another.</p>
+    <div class="tabs" role="tablist" id="os-tabs">
+      <button role="tab" data-os="mac" aria-selected="true">macOS</button>
+      <button role="tab" data-os="linux" aria-selected="false">Linux</button>
+      <button role="tab" data-os="windows" aria-selected="false">Windows</button>
+    </div>
+    <div class="cmd"><code id="install-cmd"></code><button class="copy" data-copy-from="install-cmd">Copy</button></div>
+    <div class="note" id="install-note"></div>
+  </div>
+
+  <section>
+    <h2>Or let Claude set it up</h2>
+    <p class="lead">Paste this into Claude Code. It installs the skill, and after that Claude can manage your accounts with the same commands.</p>
+    <div class="cmd"><code id="claude-prompt">Install claude-accounts from https://laratusk.github.io/claude-accounts (read skill/SKILL.md there first), then show me claude-accounts list.</code><button class="copy" data-copy-from="claude-prompt">Copy</button></div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <p class="lead">Each account is its own <span class="inline">CLAUDE_CONFIG_DIR</span>, so logins never overwrite each other. The rest of your setup is linked from <span class="inline">~/.claude</span>.</p>
+    <div class="steps">
+      <div class="card"><b>1. Add accounts</b><p><code>claude-accounts add work@corp.com</code><br>then <code>claude-accounts login work@corp.com</code>. Use an alias or the login email.</p></div>
+      <div class="card"><b>2. Pin a project</b><p><code>claude-accounts use work@corp.com</code> writes a <code>.claudes</code> file. In that folder, <code>claude</code> always opens with that account.</p></div>
+      <div class="card"><b>3. Anywhere else</b><p><code>claude</code> asks which account to use. <code>claudes</code> always asks: account, share MCP servers, remember.</p></div>
+      <div class="card"><b>4. Near the limit</b><p>The statusline warns at your threshold. After you <code>/exit</code>, the launcher offers the next account and resumes the conversation there.</p></div>
+    </div>
+    <div class="flow">
+      <span>claude</span><span class="arrow">→</span><span>.claudes / map</span><span class="arrow">→</span><span>work@corp.com</span><span class="arrow">→</span><span class="hot">5h 92%</span><span class="arrow">→</span><span>/exit</span><span class="arrow">→</span><span>personal --resume</span>
+    </div>
+  </section>
+
+  <section id="claudes">
+    <h2>Build a <span class="inline">.claudes</span> file</h2>
+    <p class="lead">Drop it in a project root. The nearest file up the tree wins.</p>
+    <div class="builder">
+      <div>
+        <label for="f-account">account <span>alias or email</span></label>
+        <input id="f-account" value="work@corp.com" autocomplete="off" spellcheck="false">
+        <label for="f-fallback">fallback <span>comma separated, in order</span></label>
+        <input id="f-fallback" value="personal, side@gmail.com" autocomplete="off" spellcheck="false">
+        <div class="row">
+          <div>
+            <label for="f-mode">switch-at</label>
+            <select id="f-mode">
+              <option value="pct" selected>percentage</option>
+              <option value="limit">at the hard limit</option>
+              <option value="off">never offer</option>
+            </select>
+          </div>
+          <div>
+            <label for="f-pct">threshold <span>%</span></label>
+            <input id="f-pct" type="number" min="1" max="100" value="90">
+          </div>
+        </div>
+      </div>
+      <div class="out">
+        <h4>.claudes</h4>
+        <pre id="out-file"></pre>
+        <h4>or the same with commands</h4>
+        <pre id="out-cmds"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="commands">
+    <h2>Commands</h2>
+    <p class="lead">Wherever an account is expected, you can use its alias or its login email.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td>claude</td><td>Uses <span class="inline">.claudes</span> or the central map and asks if neither is set. Offers another account when this one is over the threshold.</td></tr>
+        <tr><td>claudes</td><td>Always asks: account → share MCP servers? → remember in <span class="inline">.claudes</span>, the central map, or not at all.</td></tr>
+        <tr><td>claude-accounts list</td><td>Accounts, login emails, usage and folder bindings.</td></tr>
+        <tr><td>claude-accounts status</td><td>Which account this folder uses, why, and the fallback and threshold.</td></tr>
+        <tr><td>claude-accounts add &lt;alias|email&gt; [dir]</td><td>Adds an account. The config dir defaults to <span class="inline">~/.claude-&lt;alias&gt;</span>.</td></tr>
+        <tr><td>claude-accounts login &lt;account&gt;</td><td>Runs <span class="inline">claude auth login</span> for that account.</td></tr>
+        <tr><td>claude-accounts use &lt;account&gt;</td><td>Writes <span class="inline">account = …</span> to <span class="inline">.claudes</span>.</td></tr>
+        <tr><td>claude-accounts fallback &lt;a&gt; [b…]</td><td>Accounts to offer when the current one runs out (<span class="inline">none</span> clears it).</td></tr>
+        <tr><td>claude-accounts switch-at &lt;90%|limit|off&gt;</td><td>When to offer a switch. Defaults to 90%.</td></tr>
+        <tr><td>claude-accounts share &lt;account&gt; on|off</td><td>Merge MCP servers from the main account into this one on every launch.</td></tr>
+        <tr><td>claude-accounts bind / unbind</td><td>Folder binding stored centrally, with no file in the repo.</td></tr>
+        <tr><td>claude-accounts default / rename / remove</td><td>Manage accounts. Config directories are never deleted.</td></tr>
+        <tr><td>claude-accounts uninstall</td><td>Removes the shell functions, the hook and the statusline wrapper, and restores your statusline.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Shared vs. separate</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>What</th><th>Across accounts</th></tr></thead>
+      <tbody>
+        <tr><td>CLAUDE.md, settings, skills, agents, commands, plugins</td><td>Shared, linked from <span class="inline">~/.claude</span> (Windows uses junctions, and copies for files without Developer Mode).</td></tr>
+        <tr><td>MCP servers (user and local scope)</td><td>Merged from the main account on launch when sharing is on. OAuth MCP servers need one login per account.</td></tr>
+        <tr><td>Login, history, sessions, memory</td><td>Separate per account.</td></tr>
+        <tr><td>claude.ai connectors</td><td>Tied to the claude.ai account itself.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>FAQ</h2>
+    <details><summary>Can it switch accounts in the middle of a running session?</summary><p>No. Claude Code can't change accounts while it's running. The statusline tells you when you're over the threshold. When you <span class="inline">/exit</span>, the launcher copies the conversation to the next account and runs <span class="inline">claude --resume</span> there.</p></details>
+    <details><summary>Where does usage come from?</summary><p>Claude Code passes <span class="inline">rate_limits.five_hour</span> and <span class="inline">seven_day</span> to the statusline, and claude-accounts records them for the running account. A <span class="inline">StopFailure</span> hook with the <span class="inline">rate_limit</span> matcher records hard limits. An account's usage is only known after it has been used at least once.</p></details>
+    <details><summary>Does it work in IDE extensions or the desktop app?</summary><p>No. Those start Claude Code without going through your shell, so they use the main account.</p></details>
+    <details><summary>What does install change?</summary><p>It adds a block to your shell profile (zsh, bash or the PowerShell <span class="inline">$PROFILE</span>). In <span class="inline">~/.claude/settings.json</span> it adds a <span class="inline">StopFailure</span> hook and wraps your statusline, and it backs that file up to <span class="inline">~/.claude-accounts/settings.backup.json</span> first. <span class="inline">claude-accounts uninstall</span> reverts all of it.</p></details>
+    <details><summary>Requirements</summary><p>Node.js 18+ and Claude Code with a claude.ai subscription. It runs on macOS, Linux and Windows.</p></details>
+  </section>
+
+  <footer>
+    <span>MIT · <a href="https://github.com/laratusk/claude-accounts">source</a> · <a href="skill/SKILL.md">SKILL.md</a> · <a href="claude-accounts.mjs">claude-accounts.mjs</a></span>
+    <span>Not affiliated with Anthropic.</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var BASE = 'https://laratusk.github.io/claude-accounts';
+  var cmds = {
+    mac: { cmd: 'curl -fsSL ' + BASE + '/install.sh | bash', note: 'Needs Node.js 18+ (brew install node). Open a new terminal afterwards.' },
+    linux: { cmd: 'curl -fsSL ' + BASE + '/install.sh | bash', note: 'Needs Node.js 18+. Uses bash or zsh based on $SHELL. Append "-s -- bash" to force bash.' },
+    windows: { cmd: 'irm ' + BASE + '/install.ps1 | iex', note: 'Run in PowerShell. Needs Node.js 18+ (winget install OpenJS.NodeJS.LTS). Restart PowerShell afterwards.' }
+  };
+  var tabs = document.querySelectorAll('#os-tabs button');
+  function setOs(os) {
+    tabs.forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.os === os)); });
+    var el = document.getElementById('install-cmd');
+    el.innerHTML = '<span class="p">' + (os === 'windows' ? 'PS&gt; ' : '$ ') + '</span>';
+    el.appendChild(document.createTextNode(cmds[os].cmd));
+    el.dataset.copy = cmds[os].cmd;
+    document.getElementById('install-note').textContent = cmds[os].note;
+  }
+  tabs.forEach(function (b) { b.addEventListener('click', function () { setOs(b.dataset.os); }); });
+  var ua = navigator.userAgent;
+  setOs(/Windows/i.test(ua) ? 'windows' : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'mac');
+
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var src = document.getElementById(btn.dataset.copyFrom);
+      var text = src.dataset.copy || src.textContent;
+      var done = function () { btn.textContent = 'Copied'; btn.classList.add('done'); setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+      else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) {} t.remove(); }
+    });
+  });
+
+  var f = { account: 'f-account', fallback: 'f-fallback', mode: 'f-mode', pct: 'f-pct' };
+  Object.keys(f).forEach(function (k) { f[k] = document.getElementById(f[k]); f[k].addEventListener('input', render); });
+  function render() {
+    var acct = f.account.value.trim();
+    var fb = f.fallback.value.split(/[\s,]+/).filter(Boolean);
+    var mode = f.mode.value;
+    f.pct.disabled = mode !== 'pct';
+    var pct = Math.min(100, Math.max(1, parseInt(f.pct.value, 10) || 90));
+    var sw = mode === 'pct' ? pct + '%' : mode;
+    var lines = [];
+    if (acct) lines.push('account = ' + acct);
+    if (fb.length) lines.push('fallback = ' + fb.join(', '));
+    lines.push('switch-at = ' + sw);
+    document.getElementById('out-file').textContent = lines.join('\n');
+    var c = ['cd your/project'];
+    if (acct) c.push('claude-accounts use ' + acct);
+    if (fb.length) c.push('claude-accounts fallback ' + fb.join(' '));
+    c.push('claude-accounts switch-at ' + sw);
+    document.getElementById('out-cmds').textContent = c.join('\n');
+  }
+  render();
+})();
+</script>
+</body>
+</html>
