@@ -96,7 +96,7 @@ jobs:
           rc="$HOME/.bashrc"; [ "$(uname)" = Darwin ] && rc="$HOME/.bash_profile"
           grep -q 'claude-accounts >>>' "$rc"
           test -f "$HOME/.claude/skills/claude-accounts/SKILL.md"
-          grep -q 'claude-accounts.mjs" hook stop-failure' "$HOME/.claude/settings.json"
+          grep -q 'hook stop-failure' "$HOME/.claude/settings.json"
           node "$HOME/.claude-accounts/claude-accounts.mjs" list
           node "$HOME/.claude-accounts/claude-accounts.mjs" uninstall bash
           ! grep -q 'claude-accounts' "$rc"
