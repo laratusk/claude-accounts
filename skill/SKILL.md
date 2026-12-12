@@ -91,7 +91,7 @@ When an IDE session runs on the wrong account:
 
 1. `claude-accounts status` in the project folder says which account the folder gets.
 2. The statusline of the session shows the account it runs on.
-3. The IDE reads PATH when it starts, so it needs a restart after install. A login shell must find the shim: `zsh -lic 'whence -p claude'` should print `~/.claude-accounts/bin/claude`.
+3. The IDE reads PATH when it starts, so it needs a restart after install. A login shell must find the shim: `zsh -lic 'whence -p claude'` should print `~/.claude-accounts/bin/claude`. On Linux, an IDE started from the desktop menu gets the PATH of the desktop session, not of the shell profile: start it from a terminal, or put `~/.claude-accounts/bin` at the front of PATH in `~/.profile`.
 4. The session you are in right now tells you its own account: `CLAUDE_CONFIG_DIR` is unset for the main account, else it is the account's config dir.
 
 ## How limits are detected

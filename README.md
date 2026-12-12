@@ -104,6 +104,7 @@ JetBrains Air finds it after a restart of the IDE. The account of a session show
 
 - Claude Code can't change accounts inside a running session, so the switch happens after `/exit`.
 - Usage is only known for accounts you have used since installing.
+- An IDE finds the `claude` of claude-accounts only if its PATH comes from your shell profile. On macOS it does. On Linux, an IDE started from the desktop menu gets the PATH of the desktop session instead: start it from a terminal, or add `~/.claude-accounts/bin` to the front of PATH where your session reads it (`~/.profile`).
 - A program that starts Claude by a path of its own (the desktop app) uses the main account. On Windows there is no PATH entry yet, so there everything outside PowerShell uses the main account.
 - claude.ai connectors belong to the claude.ai account and aren't copied between accounts.
 - Sessions are shared by hard links, which need the profiles on one volume. For a folder whose path is longer than 200 characters, the sessions of other accounts are not listed for `--resume`.

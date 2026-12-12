@@ -136,8 +136,8 @@ jobs:
           test -f "$HOME/.claude/skills/claude-accounts/SKILL.md"
           grep -q 'hook stop-failure' "$HOME/.claude/settings.json"
           "$HOME/.claude-accounts/bin/claude-accounts" list
-          # The "claude" that programs find, in a shell as the profile sets it up.
-          test "$(bash -lic 'type -P claude' 2>/dev/null)" = "$HOME/.claude-accounts/bin/claude"
+          # The "claude" that programs find, in a shell that has read the profile we wrote.
+          test "$(bash --rcfile "$rc" -ic 'type -P claude' 2>/dev/null)" = "$HOME/.claude-accounts/bin/claude"
           "$HOME/.claude-accounts/bin/claude-accounts" uninstall bash
           ! grep -q 'claude-accounts' "$rc"
           ! test -e "$HOME/.claude-accounts/bin"
