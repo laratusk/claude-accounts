@@ -116,11 +116,11 @@ footer{padding:32px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
 
   <section id="how">
     <h2>How it works</h2>
-    <p class="lead">Each account is its own <span class="inline">CLAUDE_CONFIG_DIR</span>, so logins never overwrite each other. The rest of your setup is linked from <span class="inline">~/.claude</span>.</p>
+    <p class="lead">Each account is its own <span class="inline">CLAUDE_CONFIG_DIR</span>, so logins never overwrite each other. Everything else is shared with <span class="inline">~/.claude</span>: your setup, the sessions of a folder and its memory.</p>
     <div class="steps">
       <div class="card"><b>1. Add accounts</b><p><code>claude-accounts add work@corp.com</code><br>then <code>claude-accounts login work@corp.com</code>. Use an alias or the login email.</p></div>
       <div class="card"><b>2. Pin a project</b><p><code>claude-accounts use work@corp.com</code> writes a <code>.claudes</code> file. In that folder, <code>claude</code> always opens with that account.</p></div>
-      <div class="card"><b>3. Anywhere else</b><p><code>claude</code> asks which account to use. <code>claudes</code> always asks: account, share MCP servers, remember.</p></div>
+      <div class="card"><b>3. Anywhere else</b><p><code>claude</code> asks which account to use. <code>claudes</code> always asks: account, share MCP servers, remember. An IDE that starts Claude itself gets the account of the folder, and is never asked.</p></div>
       <div class="card"><b>4. Near the limit</b><p>The statusline warns at your threshold. After you <code>/exit</code>, the launcher offers the next account and resumes the conversation there.</p></div>
     </div>
     <div class="flow">
@@ -177,9 +177,10 @@ footer{padding:32px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
         <tr><td>claude-accounts fallback &lt;a&gt; [b…]</td><td>Accounts to offer when the current one runs out (<span class="inline">none</span> clears it).</td></tr>
         <tr><td>claude-accounts switch-at &lt;90%|limit|off&gt;</td><td>When to offer a switch. Defaults to 90%.</td></tr>
         <tr><td>claude-accounts share &lt;account&gt; on|off</td><td>Merge MCP servers from the main account into this one on every launch.</td></tr>
+        <tr><td>claude-accounts sync [account]</td><td>Links the profiles to <span class="inline">~/.claude</span> now. Every start of an account does the same.</td></tr>
         <tr><td>claude-accounts bind / unbind</td><td>Folder binding stored centrally, with no file in the repo.</td></tr>
         <tr><td>claude-accounts default / rename / remove</td><td>Manage accounts. Config directories are never deleted.</td></tr>
-        <tr><td>claude-accounts uninstall</td><td>Removes the shell functions, the hook and the statusline wrapper, and restores your statusline.</td></tr>
+        <tr><td>claude-accounts uninstall</td><td>Removes the shell functions, the PATH entry, the hook and the statusline wrapper, and restores your statusline.</td></tr>
       </tbody>
     </table></div>
   </section>
@@ -191,7 +192,9 @@ footer{padding:32px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
       <tbody>
         <tr><td>CLAUDE.md, settings, skills, agents, commands, plugins</td><td>Shared, linked from <span class="inline">~/.claude</span> (Windows uses junctions, and copies for files without Developer Mode).</td></tr>
         <tr><td>MCP servers (user and local scope)</td><td>Merged from the main account on launch when sharing is on. OAuth MCP servers need one login per account.</td></tr>
-        <tr><td>Login, history, sessions, memory</td><td>Separate per account.</td></tr>
+        <tr><td>Sessions of a folder</td><td>Shared. A transcript is one file with a name under <span class="inline">~/.claude</span> and one under the account (a hard link), so any account can resume it, and an IDE that lists <span class="inline">~/.claude</span> sees it.</td></tr>
+        <tr><td>Memory of a folder</td><td>Shared, kept under <span class="inline">~/.claude</span> for every account.</td></tr>
+        <tr><td>Login, prompt history</td><td>Separate per account.</td></tr>
         <tr><td>claude.ai connectors</td><td>Tied to the claude.ai account itself.</td></tr>
       </tbody>
     </table></div>
@@ -199,15 +202,16 @@ footer{padding:32px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
 
   <section>
     <h2>FAQ</h2>
-    <details><summary>Can it switch accounts in the middle of a running session?</summary><p>No. Claude Code can't change accounts while it's running. The statusline tells you when you're over the threshold. When you <span class="inline">/exit</span>, the launcher copies the conversation to the next account and runs <span class="inline">claude --resume</span> there.</p></details>
+    <details><summary>Can it switch accounts in the middle of a running session?</summary><p>No. Claude Code can't change accounts while it's running. The statusline tells you when you're over the threshold. When you <span class="inline">/exit</span>, the launcher offers the next account and runs <span class="inline">claude --resume</span> there. The conversation is already there: accounts share the sessions of a folder.</p></details>
     <details><summary>Where does usage come from?</summary><p>Claude Code passes <span class="inline">rate_limits.five_hour</span> and <span class="inline">seven_day</span> to the statusline, and claude-accounts records them for the running account. A <span class="inline">StopFailure</span> hook with the <span class="inline">rate_limit</span> matcher records hard limits. An account's usage is only known after it has been used at least once.</p></details>
-    <details><summary>Does it work in IDE extensions or the desktop app?</summary><p>No. Those start Claude Code without going through your shell, so they use the main account.</p></details>
-    <details><summary>What does install change?</summary><p>It adds a block to your shell profile (zsh, bash or the PowerShell <span class="inline">$PROFILE</span>). In <span class="inline">~/.claude/settings.json</span> it adds a <span class="inline">StopFailure</span> hook and wraps your statusline, and it backs that file up to <span class="inline">~/.claude-accounts/settings.backup.json</span> first. <span class="inline">claude-accounts uninstall</span> reverts all of it.</p></details>
-    <details><summary>Requirements</summary><p>Node.js 18+ and Claude Code with a claude.ai subscription. It runs on macOS, Linux and Windows.</p></details>
+    <details><summary>Does it work in IDEs?</summary><p>Yes, on macOS and Linux. Install puts <span class="inline">~/.claude-accounts/bin</span> first on your PATH, and the <span class="inline">claude</span> there starts Claude on the account of the folder: <span class="inline">.claudes</span>, then the central map, then the default account. It never asks, and it refuses to start when <span class="inline">.claudes</span> names an account that does not exist. JetBrains Air and other programs that look for <span class="inline">claude</span> on PATH use it after a restart. A program that starts Claude by a path of its own (the desktop app) still uses the main account, and so does everything outside PowerShell on Windows.</p></details>
+    <details><summary>Why is the sessions folder not simply a link?</summary><p>Claude Code refuses its own file tools a path that leaves the profile through a link: it could not write a memory note or read back saved tool output. So each profile keeps a real <span class="inline">projects</span> folder, and the transcripts in it are hard links.</p></details>
+    <details><summary>What does install change?</summary><p>It puts the program in <span class="inline">~/.claude-accounts/bin</span> and adds a block to your shell profile (zsh, bash or the PowerShell <span class="inline">$PROFILE</span>): the functions, and on macOS and Linux that folder at the front of PATH. In <span class="inline">~/.claude/settings.json</span> it adds a <span class="inline">StopFailure</span> hook and wraps your statusline, and it backs that file up to <span class="inline">~/.claude-accounts/settings.backup.json</span> first. <span class="inline">claude-accounts uninstall</span> reverts all of it.</p></details>
+    <details><summary>Requirements</summary><p>Claude Code with a claude.ai subscription. claude-accounts is one small native program for macOS, Linux and Windows, with nothing else to install.</p></details>
   </section>
 
   <footer>
-    <span>MIT · <a href="https://github.com/laratusk/claude-accounts">source</a> · <a href="skill/SKILL.md">SKILL.md</a> · <a href="claude-accounts.mjs">claude-accounts.mjs</a></span>
+    <span>MIT · <a href="https://github.com/laratusk/claude-accounts">source</a> · <a href="skill/SKILL.md">SKILL.md</a></span>
     <span>Not affiliated with Anthropic.</span>
   </footer>
 </div>
@@ -216,9 +220,9 @@ footer{padding:32px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
 (function () {
   var BASE = 'https://laratusk.github.io/claude-accounts';
   var cmds = {
-    mac: { cmd: 'curl -fsSL ' + BASE + '/install.sh | bash', note: 'Needs Node.js 18+ (brew install node). Open a new terminal afterwards.' },
-    linux: { cmd: 'curl -fsSL ' + BASE + '/install.sh | bash', note: 'Needs Node.js 18+. Uses bash or zsh based on $SHELL. Append "-s -- bash" to force bash.' },
-    windows: { cmd: 'irm ' + BASE + '/install.ps1 | iex', note: 'Run in PowerShell. Needs Node.js 18+ (winget install OpenJS.NodeJS.LTS). Restart PowerShell afterwards.' }
+    mac: { cmd: 'curl -fsSL ' + BASE + '/install.sh | bash', note: 'Open a new terminal afterwards, and restart your IDE.' },
+    linux: { cmd: 'curl -fsSL ' + BASE + '/install.sh | bash', note: 'Uses bash or zsh based on $SHELL. Append "-s -- bash" to force bash. Restart your IDE afterwards.' },
+    windows: { cmd: 'irm ' + BASE + '/install.ps1 | iex', note: 'Run in PowerShell. Restart PowerShell afterwards.' }
   };
   var tabs = document.querySelectorAll('#os-tabs button');
   function setOs(os) {

@@ -3,20 +3,24 @@ $ErrorActionPreference = 'Stop'
 $Base = if ($env:CLAUDE_ACCOUNTS_BASE) { $env:CLAUDE_ACCOUNTS_BASE } else { 'https://laratusk.github.io/claude-accounts' }
 $Dir = Join-Path $HOME '.claude-accounts'
 $SkillDir = Join-Path $HOME '.claude\skills\claude-accounts'
-
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  throw 'Node.js 18+ is required. Install it from https://nodejs.org (or: winget install OpenJS.NodeJS.LTS) and re-run.'
-}
-$major = [int](node -p "process.versions.node.split('.')[0]")
-if ($major -lt 18) { throw "Node.js 18+ is required (found $(node -v))." }
+$Target = 'x86_64-pc-windows-msvc'
 
 Write-Host "Installing claude-accounts into $Dir" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $Dir, $SkillDir | Out-Null
-Invoke-WebRequest -UseBasicParsing "$Base/claude-accounts.mjs" -OutFile (Join-Path $Dir 'claude-accounts.mjs')
-Invoke-WebRequest -UseBasicParsing "$Base/skill/SKILL.md" -OutFile (Join-Path $SkillDir 'SKILL.md')
-Write-Host "Skill installed in $SkillDir"
+$Tmp = Join-Path ([System.IO.Path]::GetTempPath()) "claude-accounts-$PID.exe"
+try {
+  Invoke-WebRequest -UseBasicParsing "$Base/bin/$Target/claude-accounts.exe" -OutFile $Tmp
+  Invoke-WebRequest -UseBasicParsing "$Base/skill/SKILL.md" -OutFile (Join-Path $SkillDir 'SKILL.md')
+  Write-Host "Skill installed in $SkillDir"
 
-node (Join-Path $Dir 'claude-accounts.mjs') install powershell
+  # The program copies itself into $Dir\bin and sets up the profile and Claude's settings.
+  & $Tmp install powershell
+  if ($LASTEXITCODE -ne 0) { throw 'claude-accounts install failed' }
+} finally {
+  Remove-Item -Force -ErrorAction SilentlyContinue $Tmp
+}
+# The Node version that this one replaces.
+Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Dir 'claude-accounts.mjs')
 
 $policy = Get-ExecutionPolicy -Scope CurrentUser
 if ($policy -in 'Restricted', 'Undefined' -and (Get-ExecutionPolicy) -eq 'Restricted') {
